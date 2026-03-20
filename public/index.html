@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Хранилище данных — Sellyourbrick</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0c1222;
+      --surface: #151d2e;
+      --surface2: #1c2639;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e8edf5;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dim: rgba(56, 189, 248, 0.15);
+      --radius: 14px;
+      --font: 'DM Sans', system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--font);
+      background: radial-gradient(1200px 600px at 10% -10%, rgba(56, 189, 248, 0.12), transparent),
+        radial-gradient(800px 400px at 100% 0%, rgba(99, 102, 241, 0.1), transparent),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem;
+    }
+    header {
+      margin-bottom: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    h1 {
+      margin: 0 0 0.35rem;
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 36rem;
+    }
+    .meta {
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .meta strong { color: var(--accent); font-weight: 600; }
+    .empty-state {
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 3rem 1.5rem;
+      text-align: center;
+      background: var(--surface);
+    }
+    .empty-state h2 {
+      margin: 0 0 0.5rem;
+      font-size: 1.15rem;
+      font-weight: 600;
+    }
+    .empty-state p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .block {
+      margin-bottom: 1.75rem;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, var(--surface) 0%, var(--surface2) 100%);
+      overflow: hidden;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+    }
+    .block-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      background: var(--accent-dim);
+      border-bottom: 1px solid var(--border);
+    }
+    .block-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 600;
+      font-family: ui-monospace, 'Cascadia Code', monospace;
+      color: var(--accent);
+    }
+    .badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--muted);
+    }
+    .block-err {
+      padding: 1rem 1.25rem;
+      color: #fca5a5;
+      font-size: 0.85rem;
+    }
+    .scroll {
+      overflow: auto;
+      max-height: min(420px, 55vh);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+    }
+    th, td {
+      padding: 0.55rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      white-space: nowrap;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      background: #111827;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-size: 0.68rem;
+      z-index: 1;
+    }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .row-more {
+      padding: 0.65rem 1rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    .loading {
+      text-align: center;
+      padding: 4rem;
+      color: var(--muted);
+    }
+    .refresh {
+      margin-top: 0.5rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+    code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Хранилище снимка базы</h1>
+        <p class="subtitle">
+          Данные появляются после нажатия «Импортировать в хранилище» в админ-панели основного сайта.
+          Таблицы сгруппированы по блокам — каждая таблица из SQLite в отдельной карточке.
+        </p>
+      </div>
+      <div class="meta" id="meta"></div>
+    </header>
+    <div id="root" class="loading">Загрузка…</div>
+    <p class="refresh">Обновите страницу, чтобы подтянуть новый импорт.</p>
+  </div>
+  <script>
+    const MAX_PREVIEW_ROWS = 80;
+
+    function esc(s) {
+      if (s == null) return '';
+      const t = String(s);
+      return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    function render() {
+      fetch('/api/data')
+        .then((r) => r.json())
+        .then((payload) => {
+          const root = document.getElementById('root');
+          const meta = document.getElementById('meta');
+
+          if (payload.empty || !payload.blocks || payload.blocks.length === 0) {
+            meta.innerHTML = '';
+            root.className = 'empty-state';
+            root.innerHTML =
+              '<h2>Пока пусто</h2><p>Снимок ещё не загружен. Выполните импорт из админки основного сайта.</p>';
+            return;
+          }
+
+          meta.innerHTML =
+            '<div>Источник: <strong>' +
+            esc(payload.source || '—') +
+            '</strong></div>' +
+            '<div>Экспорт: <strong>' +
+            esc(payload.exportedAt || '—') +
+            '</strong></div>';
+
+          root.className = '';
+          root.innerHTML = payload.blocks
+            .map((block) => {
+              const rows = block.rows || [];
+              const cols =
+                rows.length > 0
+                  ? Object.keys(rows[0])
+                  : [];
+              const preview = rows.slice(0, MAX_PREVIEW_ROWS);
+              const hidden = Math.max(0, rows.length - preview.length);
+
+              if (block.error) {
+                return (
+                  '<section class="block">' +
+                  '<div class="block-head"><h2 class="block-title">' +
+                  esc(block.table) +
+                  '</h2><span class="badge">ошибка</span></div>' +
+                  '<div class="block-err">' +
+                  esc(block.error) +
+                  '</div></section>'
+                );
+              }
+
+              const thead =
+                '<thead><tr>' +
+                cols.map((c) => '<th>' + esc(c) + '</th>').join('') +
+                '</tr></thead>';
+
+              const tbody =
+                '<tbody>' +
+                preview
+                  .map(
+                    (row) =>
+                      '<tr>' +
+                      cols.map((c) => '<td title="' + esc(row[c]) + '">' + esc(row[c]) + '</td>').join('') +
+                      '</tr>'
+                  )
+                  .join('') +
+                '</tbody>';
+
+              const more =
+                hidden > 0
+                  ? '<div class="row-more">Показано ' +
+                    preview.length +
+                    ' из ' +
+                    rows.length +
+                    ' строк (полные данные в снимке на сервере).</div>'
+                  : '';
+
+              return (
+                '<section class="block">' +
+                '<div class="block-head"><h2 class="block-title">' +
+                esc(block.table) +
+                '</h2><span class="badge">' +
+                (block.count != null ? block.count : rows.length) +
+                ' строк</span></div>' +
+                '<div class="scroll"><table>' +
+                thead +
+                tbody +
+                '</table></div>' +
+                more +
+                '</section>'
+              );
+            })
+            .join('');
+        })
+        .catch((e) => {
+          document.getElementById('root').innerHTML =
+            '<div class="empty-state"><h2>Ошибка загрузки</h2><p>' + esc(e.message) + '</p></div>';
+        });
+    }
+
+    render();
+  </script>
+</body>
+</html>
