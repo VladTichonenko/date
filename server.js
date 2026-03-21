@@ -8,6 +8,17 @@ const DATA_FILE = path.join(__dirname, 'data', 'snapshot.json');
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const app = express();
+
+// Railway / любой reverse proxy: без этого req.socket.remoteAddress — внутренний IP,
+// а не клиент; белый список никогда не совпадёт.
+const behindReverseProxy =
+  process.env.TRUST_PROXY === '1' ||
+  process.env.TRUST_PROXY === 'true' ||
+  Boolean(process.env.RAILWAY_ENVIRONMENT);
+if (behindReverseProxy) {
+  app.set('trust proxy', 1);
+}
+
 app.use(express.json({ limit: '200mb' }));
 
 const YOUTUBE_URL = 'https://www.youtube.com/';
@@ -20,13 +31,14 @@ function normalizeIp(ip) {
 }
 
 function getClientIp(req) {
-  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
-  if (trustProxy) {
-    const xff = req.headers['x-forwarded-for'];
-    if (xff && typeof xff === 'string') {
-      const first = xff.split(',')[0].trim();
-      if (first) return normalizeIp(first);
-    }
+  if (behindReverseProxy) {
+    const ip = req.ip || req.socket?.remoteAddress;
+    return normalizeIp(String(ip || ''));
+  }
+  const xff = req.headers['x-forwarded-for'];
+  if (xff && typeof xff === 'string') {
+    const first = xff.split(',')[0].trim();
+    if (first) return normalizeIp(first);
   }
   const raw = req.socket?.remoteAddress || req.ip || '';
   return normalizeIp(String(raw));
@@ -123,6 +135,9 @@ app.listen(PORT, () => {
   const allow = (process.env.STORAGE_ALLOWED_IPS || '').trim();
   if (allow) {
     console.log('Доступ к сайту только с IP:', allow.split(',').map((s) => s.trim()).join(', '));
+    if (behindReverseProxy) {
+      console.log('Прокси: trust proxy включён (клиентский IP из X-Forwarded-For / req.ip).');
+    }
   } else {
     console.log('Подсказка: задайте STORAGE_ALLOWED_IPS для ограничения доступа по IP (остальные → YouTube).');
   }
