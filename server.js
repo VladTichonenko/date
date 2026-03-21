@@ -10,6 +10,48 @@ const PUBLIC_DIR = path.join(__dirname, 'public');
 const app = express();
 app.use(express.json({ limit: '200mb' }));
 
+const YOUTUBE_URL = 'https://www.youtube.com/';
+
+function normalizeIp(ip) {
+  if (!ip || typeof ip !== 'string') return '';
+  let s = ip.trim();
+  if (s.startsWith('::ffff:')) s = s.slice(7);
+  return s;
+}
+
+function getClientIp(req) {
+  const trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true';
+  if (trustProxy) {
+    const xff = req.headers['x-forwarded-for'];
+    if (xff && typeof xff === 'string') {
+      const first = xff.split(',')[0].trim();
+      if (first) return normalizeIp(first);
+    }
+  }
+  const raw = req.socket?.remoteAddress || req.ip || '';
+  return normalizeIp(String(raw));
+}
+
+function ipAllowlist(req, res, next) {
+  if (req.method === 'POST' && req.path === '/api/import') {
+    return next();
+  }
+  const raw = (process.env.STORAGE_ALLOWED_IPS || '').trim();
+  if (!raw) {
+    return next();
+  }
+  const allowed = new Set(
+    raw.split(',').map((s) => normalizeIp(s.trim())).filter(Boolean)
+  );
+  const clientIp = getClientIp(req);
+  if (allowed.has(clientIp)) {
+    return next();
+  }
+  return res.redirect(302, YOUTUBE_URL);
+}
+
+app.use(ipAllowlist);
+
 function mirrorAuth(req, res, next) {
   const secret = (process.env.STORAGE_MIRROR_SECRET || '').trim();
   if (!secret) {
@@ -78,4 +120,10 @@ app.get('*', (_req, res) => {
 const PORT = parseInt(process.env.PORT || '4050', 10);
 app.listen(PORT, () => {
   console.log(`Хранилище: http://localhost:${PORT}`);
+  const allow = (process.env.STORAGE_ALLOWED_IPS || '').trim();
+  if (allow) {
+    console.log('Доступ к сайту только с IP:', allow.split(',').map((s) => s.trim()).join(', '));
+  } else {
+    console.log('Подсказка: задайте STORAGE_ALLOWED_IPS для ограничения доступа по IP (остальные → YouTube).');
+  }
 });
